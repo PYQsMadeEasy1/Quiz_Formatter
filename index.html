@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Quiz Checker & Corrector</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#080d1a;color:#e2e8f0;font-family:'IBM Plex Sans',sans-serif;min-height:100vh;font-size:14px}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#080d1a}::-webkit-scrollbar-thumb{background:#1e3a5f;border-radius:3px}
+button{cursor:pointer;font-family:inherit;transition:filter .15s}
+button:active{filter:brightness(0.85)}
+input[type=file]{display:none}
+#header{background:linear-gradient(135deg,#0b1426,#0f1e38);border-bottom:1px solid #1a2f50;padding:14px 16px;position:sticky;top:0;z-index:100}
+#header h1{font-family:'Playfair Display',serif;font-size:19px;color:#f1f5f9}
+#header p{font-size:10px;color:#475569;margin-top:2px}
+#stats{display:flex;gap:14px}
+.stat{text-align:center}
+.stat-v{font-size:18px;font-weight:700;font-family:'IBM Plex Mono'}
+.stat-l{font-size:9px;color:#475569;text-transform:uppercase}
+#progress-wrap{margin-top:10px;display:none}
+#progress-label{font-size:10px;color:#475569;margin-bottom:4px}
+#progress-bar-bg{background:#0f172a;border-radius:4px;height:5px;overflow:hidden}
+#progress-bar{width:0%;background:linear-gradient(90deg,#3b82f6,#6366f1);height:100%;border-radius:4px;transition:width .3s}
+#main{padding:16px}
+#upload-zone{border:2px dashed #1e3a5f;border-radius:14px;padding:60px 24px;text-align:center;cursor:pointer;background:#0a1225;transition:all .2s}
+#upload-zone:active{background:#0c1e3d;border-color:#3b82f6}
+#upload-zone .icon{font-size:48px;margin-bottom:14px}
+#upload-zone .title{font-size:17px;color:#94a3b8;margin-bottom:8px}
+#upload-zone .sub{font-size:12px;color:#334155}
+#controls{display:none;flex-direction:column;gap:8px;margin-bottom:14px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+#btn-analyze-all{flex:1;background:#1d4ed8;color:#bfdbfe;border:none;padding:11px 14px;border-radius:10px;font-size:13px;font-weight:600}
+#btn-analyze-all:disabled{background:#0c2040;color:#475569;cursor:not-allowed}
+#btn-recheck{background:#3b0a0a;color:#f87171;border:1px solid #7f1d1d;padding:11px 14px;border-radius:10px;font-size:13px;font-weight:600;display:none}
+#btn-change{background:#111827;color:#64748b;border:1px solid #1e293b;padding:11px 14px;border-radius:10px;font-size:13px}
+#btn-copy-all{width:100%;background:linear-gradient(135deg,#1e3a5f,#1d4ed8);color:#e2e8f0;border:1px solid #2563eb;padding:13px 14px;border-radius:10px;font-size:14px;font-weight:700;display:none;align-items:center;justify-content:center;gap:8px}
+#btn-copy-all.copied{background:#052e16;color:#4ade80;border-color:#14532d}
+.filter-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.filter-btn{background:#0d1628;color:#475569;border:1px solid #1e293b;padding:6px 14px;border-radius:8px;font-size:12px;white-space:nowrap;flex-shrink:0}
+.filter-btn.active{background:#1e3a5f;color:#93c5fd;border-color:#2563eb}
+/* Question cards */
+.q-card{background:#0a1020;border:1px solid #111827;border-radius:10px;margin-bottom:8px;overflow:hidden}
+.q-card.expanded{border-color:#1e3a5f}
+.q-row{display:flex;align-items:center;gap:8px;padding:12px 14px;cursor:pointer}
+.q-row:active{background:#0d1628}
+.q-num{color:#334155;font-size:11px;font-family:'IBM Plex Mono';min-width:26px;flex-shrink:0}
+.q-title{flex:1;font-size:12px;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.btn-check{background:#0f172a;color:#60a5fa;border:1px solid #1e3a5f;padding:4px 10px;border-radius:6px;font-size:10px}
+.btn-check:disabled{color:#334155;cursor:not-allowed}
+.chevron{color:#334155;font-size:11px}
+/* Badge */
+.badge{padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.badge-pass{background:#052e16;color:#4ade80}
+.badge-issues{background:#2d0a0a;color:#f87171}
+.badge-ok{background:#052e16;color:#4ade80}
+.badge-checking{background:#0c2040;color:#93c5fd}
+.badge-uncertain{background:#2a1a00;color:#fbbf24}
+.badge-correct{background:#052e16;color:#4ade80}
+.badge-incorrect{background:#2d0a0a;color:#f87171}
+/* Expanded body */
+.q-body{padding:14px;border-top:1px solid #111827;background:#080d1a;display:none}
+.q-body.open{display:block}
+.section{margin-bottom:14px}
+.section-label{font-size:10px;color:#475569;text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-bottom:8px}
+.birow{background:#0d1628;border-radius:6px;padding:8px 12px}
+.birow .en{font-size:12px;color:#e2e8f0;line-height:1.5}
+.birow .kn{font-size:12px;color:#64748b;margin-top:4px;line-height:1.5}
+.opt-item{border-radius:6px;padding:8px 12px;margin-bottom:6px;display:flex;gap:8px}
+.opt-item .opt-num{color:#334155;font-size:10px;font-family:monospace;min-width:14px}
+.opt-en{font-size:12px;line-height:1.4}
+.opt-kn{font-size:12px;margin-top:2px;line-height:1.4}
+/* Analysis */
+.analysis-wrap{margin-top:16px;border-top:1px solid #111827;padding-top:16px}
+.check-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.check-card{border-radius:8px;padding:12px 14px}
+.check-card .card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.card-title{font-size:11px;color:#94a3b8;font-weight:600}
+.errors-list{padding-left:14px;font-size:11px;line-height:1.6}
+.corrections-wrap{margin-top:6px}
+.correction-label{font-size:10px;color:#475569;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.correction-item{background:#0a1020;border-radius:6px;padding:7px 10px;margin-bottom:6px}
+.corr-loc{font-size:9px;color:#475569;margin-bottom:3px}
+.corr-diff{font-size:11px;margin-bottom:5px}
+.old-text{background:#3b0a0a;color:#fca5a5;padding:1px 4px;border-radius:3px;text-decoration:line-through}
+.new-text{background:#052e16;color:#4ade80;padding:1px 4px;border-radius:3px;font-weight:600}
+.no-issues{font-size:11px;color:#475569}
+/* Format check */
+.format-card{margin-top:8px;border-radius:8px;padding:12px 14px}
+.stat-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.stat-pill{background:#0a1020;border-radius:6px;padding:4px 8px;text-align:center;min-width:48px}
+.pill-l{font-size:9px;color:#475569}
+.pill-v{font-size:13px;font-weight:700;font-family:monospace}
+/* Rebuilt explanation */
+.rebuilt-wrap{margin-top:10px;background:#030d1a;border:2px solid #2563eb;border-radius:10px;padding:14px}
+.rebuilt-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.rebuilt-title{font-size:12px;color:#60a5fa;font-weight:700}
+.rebuilt-sub{font-size:10px;color:#334155;margin-top:2px}
+.rebuilt-text{background:#0a1020;border-radius:8px;padding:12px;font-size:12px;color:#93c5fd;line-height:1.8;font-family:'IBM Plex Mono',monospace;word-break:break-word;white-space:pre-wrap}
+/* Copy all result */
+.copy-all-result{margin-top:10px;display:none;background:#052e16;border:1px solid #14532d;border-radius:8px;padding:10px 14px;font-size:12px;color:#4ade80;text-align:center}
+/* Copy buttons */
+.copy-btn{background:#0f2a1a;color:#4ade80;border:1px solid #14532d;padding:4px 10px;border-radius:6px;font-size:10px;font-weight:600}
+.copy-btn.copied{background:#14532d;color:#fff}
+.summary-box{margin-top:8px;background:#0d1628;border-radius:6px;padding:9px 12px;font-size:11px;color:#94a3b8;font-style:italic;line-height:1.5}
+.error-box{margin-top:12px;background:#1a0505;border:1px solid #7f1d1d;border-radius:6px;padding:10px;font-size:11px;color:#f87171}
+.loading-box{margin-top:12px;text-align:center;color:#475569;font-size:12px;padding:16px 0}
+.no-match{text-align:center;color:#334155;padding:40px 0;font-size:14px}
+.footer{text-align:center;margin-top:16px;font-size:11px;color:#1e3a5f}
+#api-panel{background:#0a1020;border:1px solid #1e3a5f;border-radius:12px;padding:14px;margin-bottom:14px}
+#api-panel h3{font-size:13px;color:#93c5fd;margin-bottom:10px;font-weight:600}
+.api-row{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.api-label{font-size:11px;color:#64748b;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.api-input{background:#080d1a;color:#e2e8f0;border:1px solid #1e3a5f;border-radius:8px;padding:9px 12px;font-size:12px;font-family:monospace;width:100%}
+.api-input:focus{outline:none;border-color:#3b82f6}
+.api-status{font-size:10px;padding:2px 8px;border-radius:4px;font-weight:600}
+.status-set{background:#052e16;color:#4ade80}
+.status-unset{background:#1a1000;color:#fbbf24}
+.gemini-result{margin-top:6px;background:#080d1a;border:1px solid #1e3a5f;border-radius:8px;padding:10px 12px}
+.gemini-verdict{font-size:11px;line-height:1.6;word-break:break-word}
+.gemini-src{font-size:10px;color:#475569;padding:2px 0}
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+    <div>
+      <h1>📋 Quiz Checker & Corrector</h1>
+      <p>Detects issues · Provides corrections · EN + ಕನ್ನಡ</p>
+    </div>
+    <div id="stats" style="display:none">
+      <div class="stat"><div class="stat-v" id="s-done" style="color:#60a5fa">0</div><div class="stat-l">Done</div></div>
+      <div class="stat"><div class="stat-v" id="s-pass" style="color:#4ade80">0</div><div class="stat-l">Pass</div></div>
+      <div class="stat"><div class="stat-v" id="s-issues" style="color:#f87171">0</div><div class="stat-l">Issues</div></div>
+      <div class="stat"><div class="stat-v" id="s-total" style="color:#94a3b8">0</div><div class="stat-l">Total</div></div>
+    </div>
+  </div>
+  <div id="progress-wrap">
+    <div id="progress-label"></div>
+    <div id="progress-bar-bg"><div id="progress-bar"></div></div>
+  </div>
+</div>
+
+<div id="main">
+  <!-- API KEY PANEL -->
+  <div id="api-panel">
+    <h3>🔑 API Keys</h3>
+    <div class="api-row">
+      <div class="api-label">
+        <span>🟢 Anthropic (Claude) — Web Search for Answer Verification</span>
+        <span class="api-status status-set" id="anthropic-status">Auto ✓</span>
+      </div>
+      <div style="font-size:10px;color:#334155">Uses Claude's built-in web search — no key needed here</div>
+    </div>
+    <div class="api-row">
+      <div class="api-label">
+        <span>🔵 Google Gemini — Search Grounding Cross-Verification</span>
+        <span class="api-status" id="gemini-status-badge">⚠ Not set</span>
+      </div>
+      <input type="password" class="api-input" id="gemini-api-key" placeholder="Paste your Gemini API key (from aistudio.google.com)"/>
+      <div style="font-size:10px;color:#334155">Free key from <strong style="color:#60a5fa">aistudio.google.com</strong> → Get API key</div>
+    </div>
+  </div>
+  <div id="upload-zone">
+    <div class="icon">📂</div>
+    <p class="title">Tap to upload your <strong style="color:#e2e8f0">.txt</strong> quiz file</p>
+    <p class="sub">Bilingual Q&A format (English / ಕನ್ನಡ)</p>
+  </div>
+  <input type="file" id="file-input" accept=".txt"/>
+
+  <div id="controls">
+    <div class="btn-row">
+      <button id="btn-analyze-all">🔍 Check & Correct All</button>
+      <button id="btn-recheck">🔄 Re-check Issues</button>
+      <button id="btn-change">📂</button>
+    </div>
+    <button id="btn-copy-all">
+      <span style="font-size:18px">📋</span>
+      <span id="btn-copy-all-text">Copy All Questions (Corrected) — 1 Click</span>
+    </button>
+    <div class="filter-row" id="filter-row">
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="todo">Not Checked</button>
+      <button class="filter-btn" data-filter="pass">✓ Pass</button>
+      <button class="filter-btn" data-filter="issues">⚠ Issues</button>
+    </div>
+  </div>
+
+  <div id="question-list"></div>
+  <div class="footer" id="footer" style="display:none"></div>
+</div>
+
+<script>
+/* ══════ STATE ══════ */
+let questions = [];
+let results = {};
+let busySet = new Set();
+let bulkRunning = false;
+let currentFilter = 'all';
+let expandedNum = null;
+
+/* ══════ PARSER ══════ */
+function splitBilingual(text) {
+  const t = (text || '').replace(/[⦾⦿💠]/g, '').trim();
+  const idx = t.indexOf(' / ');
+  if (idx >= 0) return [t.slice(0, idx).trim(), t.slice(idx + 3).trim()];
+  return [t.trim(), ''];
+}
+
+function parseQuiz(raw) {
+  const qs = [];
+  const blocks = raw.split(/(?=^Q\d+\.)/m).filter(b => b.trim());
+  for (const block of blocks) {
+    const lines = block.split('\n').map(l => l.trim()).filter(l => l);
+    if (!lines.length) continue;
+    const m = lines[0].match(/^Q(\d+)\.\s*(⦾|⦿|💠)?\s*(.*)/s);
+    if (!m) continue;
+    const qNum = parseInt(m[1]);
+    const symbol = m[2] || '⦾';
+    const [qEn, qKn] = splitBilingual(m[3] || '');
+    const exIdx = lines.findIndex(l => l.startsWith('Ex:'));
+    let exEn = '', exKn = '';
+    if (exIdx >= 0) {
+      const body = lines[exIdx].replace(/^Ex:\s*/, '');
+      const pi = body.indexOf('| /');
+      if (pi >= 0) { exEn = body.slice(0, pi).trim(); exKn = body.slice(pi + 3).replace(/\|$/, '').trim(); }
+      else exEn = body.trim();
+    }
+    const content = lines.slice(1, exIdx >= 0 ? exIdx : undefined);
+    const bowIdx = content.findIndex(l => l.startsWith('👉'));
+    const stmtLines = bowIdx >= 0 ? content.slice(0, bowIdx) : [];
+    const optLines = bowIdx >= 0 ? content.slice(bowIdx + 1) : content;
+    const cleanOpts = optLines.filter(l => !l.startsWith('【') && !l.startsWith('│') && !l.match(/^\(.*\)/) && l.trim());
+    const options = cleanOpts.map(line => {
+      const correct = line.includes('✅');
+      const [en, kn] = splitBilingual(line.replace('✅', '').trim());
+      return { en, kn, correct };
+    }).filter(o => o.en || o.kn);
+    const statements = stmtLines
+      .filter(l => !l.startsWith('【') && !l.startsWith('│'))
+      .map(s => { const [en, kn] = splitBilingual(s); return { en, kn }; })
+      .filter(s => s.en || s.kn);
+    qs.push({ num: qNum, symbol, qEn, qKn, statements, options, exEn, exKn });
+  }
+  return qs.sort((a, b) => a.num - b.num);
+}
+
+/* ══════ PROMPT ══════ */
+function buildPrompt(q, backTranslations) {
+  var type = q.symbol === '\u29be' ? 'Single-correct MCQ' : q.symbol === '\u29bf' ? 'Statement-based MCQ' : 'Match the following';
+  var opts = q.options.map(function(o,i){ return '  Option '+(i+1)+': EN="'+o.en+'" | KN="'+o.kn+'" '+(o.correct?'<- MARKED CORRECT':''); }).join('\n');
+  var stmts = q.statements.length ? '\nStatements:\n'+q.statements.map(function(s,i){ return '  '+(i+1)+'. EN="'+s.en+'" | KN="'+s.kn+'"'; }).join('\n') : '';
+
+  var gtSection = '';
+  if (backTranslations && backTranslations.length) {
+    gtSection = '\n\nGOOGLE TRANSLATE BACK-TRANSLATIONS (Kannada->English for cross-verification):\n';
+    backTranslations.forEach(function(bt){
+      gtSection += '  ['+bt.location+'] KN: "'+bt.kn+'"\n';
+      gtSection += '  ['+bt.location+'] Google says: "'+bt.backTranslated+'"\n';
+      gtSection += '  ['+bt.location+'] Original EN: "'+bt.en+'"\n\n';
+    });
+    gtSection += 'Use back-translations as extra evidence. If meaning differs significantly from original EN, flag as translation issue.\n';
+  }
+
+  return 'You are a strict bilingual quiz QA expert AND corrector for English and Kannada.' + gtSection + '\n\n' +
+    'Question '+q.num+' ['+type+']:\n  English: "'+q.qEn+'"\n  Kannada: "'+q.qKn+'"'+stmts+'\n\nOptions:\n'+opts+'\n\n' +
+    'Explanation:\n  English part: "'+q.exEn+'"\n  Kannada part: "'+q.exKn+'"\n\n' +
+    'CHECK AND CORRECT ALL 5 AREAS:\n\n' +
+    '1. ENGLISH SPELLING/GRAMMAR in question, options, explanation\n' +
+    '2. KANNADA TRANSLATION ACCURACY\n' +
+    '   - Use your Kannada knowledge AND the Google Translate cross-check above\n' +
+    '   - Flag mistranslations, missing content, wrong terms in ANY GK subject\n' +
+    '   - Subjects: Polity, History (Ancient/Medieval/Modern/Freedom Struggle), Geography (India/World), Economy, Science & Technology, Environment & Ecology, Current Affairs, Sports, Art & Culture, Awards, Defence, International Orgs, Budget, Census, etc.\n\n' +
+    '3. ANSWER CORRECTNESS (use web search to verify)\n' +
+    '   - ALWAYS use the web_search tool to search and verify the correct answer\n' +
+    '   - Search the question topic to confirm factual accuracy\n' +
+    '   - Apply across ALL GK subjects: Polity, History, Geography, Economy, Science, Current Affairs, Sports, Awards, Budget, etc.\n' +
+    '   - If the marked answer is wrong, state which option is correct with source\n\n' +
+    '4. EXPLANATION CONTENT ACCURACY\n' +
+    '   - Use web search to verify all facts stated in the explanation\n' +
+    '   - Check dates, names, figures, definitions for any GK subject\n\n' +
+        '5. EXPLANATION FORMAT\n' +
+    '   Return structured points in explanationPoints JSON field (JS will assemble exact format).\n' +
+    '   englishPoints: array of strings, first = "Option X is correct: [explanation]"\n' +
+    '   remaining = "Option Y: [why that option is wrong]" for each wrong option\n' +
+    '   kannadaPoints: same structure in Kannada, first = "ಆಯ್ಕೆ X ಸರಿಯಾಗಿದೆ: [KN explanation]"\n' +
+    '   remaining = "ಆಯ್ಕೆ Y: [KN why wrong]"\n' +
+    '   hasIssues: true if explanation has any format/content/translation issues, false if perfect\n\n' +
+    '   ALSO check these format issues in existing explanation:\n' +
+    '   - Does it start with Ex: ➛ (not ➛ Ex:)?\n' +
+    '   - Does it use ㅤㅤ➛ between points?\n' +
+    '   - Does it have | / separator?\n' +
+    '   - Does it end with |?\n' +
+    '   - Do Kannada points match English points count?\n\n' +
+    'Respond ONLY as valid JSON no markdown:\n' +
+    '{"detectedSubject":"GK subject name",' +
+    '"englishSpelling":{"status":"ok or issues","errors":[],"corrections":[{"original":"","corrected":"","location":""}]},' +
+    '"kannadaTranslation":{"status":"ok or issues or uncertain","errors":[],"corrections":[{"original":"","corrected":"","location":""}],"googleTranslateFindings":"what GT revealed","notes":""},' +
+    '"answerVerification":{"status":"correct or incorrect or uncertain","markedAnswer":"","comment":"","correctOptionShouldBe":"","searchSource":"website or source used to verify"},' +
+    '"explanationVerification":{"status":"ok or issues","issues":[],"correctedContent":""},' +
+    '"explanationFormat":{"status":"ok or issues","violations":[],"arrowCountEnglish":0,"arrowCountKannada":0,"arrowCountMatch":true,"hasSeparator":true,"endsWithPipe":true,"startsWithExArrow":true},' +
+    '"overallStatus":"pass or issues_found","summary":"one sentence",' +
+    '"explanationPoints":{"englishPoints":["first EN point (Option X is correct: ...)", "second EN point (Option Y: why wrong)", "..."],"kannadaPoints":["first KN point (ಆಯ್ಕೆ X ಸರಿಯಾಗಿದೆ: ...)", "second KN point (ಆಯ್ಕೆ Y: why wrong)", "..."],"hasIssues":true or false},"correctedBlock":"REQUIRED: full corrected question block .txt format from Q line to Ex line with all fixes"}"';
+}
+
+/* ══════ BUILD FULL FILE ══════ */
+/* ══════ EXPLANATION FORMAT BUILDER (JS-controlled, no AI formatting) ══════ */
+var ARROW  = '➛';   // ➛
+var FILLER = 'ㅤ';   // ㅤ (Korean filler)
+var FF_ARROW = FILLER + FILLER + ARROW; // ㅤㅤ➛ — the ONLY pointer used
+
+function buildExactExplanation(enPoints, knPoints) {
+  // Builds: Ex: ㅤㅤ➛ point. ㅤㅤ➛ point. | /  ㅤㅤ➛ KN. ㅤㅤ➛ KN. |
+  if (!enPoints || !enPoints.length) return '';
+
+  var enPart = 'Ex: ';
+  enPoints.forEach(function(pt) {
+    var point = pt.trim().replace(/\.?$/, '');  // strip trailing dot first
+    enPart += FF_ARROW + ' ' + point + '. ';
+  });
+  enPart = enPart.trimEnd();
+  if (enPart.endsWith('.')) enPart = enPart; // already has dot
+
+  var knPart = '';
+  if (knPoints && knPoints.length) {
+    knPoints.forEach(function(pt) {
+      var point = pt.trim().replace(/\.?$/, '');
+      knPart += FF_ARROW + ' ' + point + '. ';
+    });
+    knPart = knPart.trimEnd();
+  }
+
+  return enPart + ' | /  ' + knPart + ' |';
+}
+
+function parseExplanationToPoints(exStr) {
+  // Parse any existing explanation string into EN and KN points arrays
+  // Handles any arrow variant: ➛, ➡, ->, \u279b, ㅤㅤ➛ etc.
+  if (!exStr) return { enPoints: [], knPoints: [] };
+
+  // Split EN and KN by the | / separator
+  var sepIdx = exStr.indexOf('| /');
+  var enRaw = sepIdx >= 0 ? exStr.slice(0, sepIdx) : exStr;
+  var knRaw = sepIdx >= 0 ? exStr.slice(sepIdx + 3) : '';
+
+  // Remove "Ex:" prefix from EN
+  enRaw = enRaw.replace(/^Ex:\s*/i, '').trim();
+
+  // Remove trailing | from KN
+  knRaw = knRaw.replace(/\|\s*$/, '').trim();
+
+  // Split by any arrow variant (➻ ➛ → ➜ ㅤㅤ➻ etc.)
+  var arrowPattern = /[ㅤ  ]*[➛➜➡→➞➳][  ]*/g;
+
+  function splitByArrow(str) {
+    var parts = str.split(/[ㅤ]*[➛➜➡→➞➳]+\s*/);
+    return parts.map(function(p){ return p.trim(); }).filter(function(p){ return p.length > 0; });
+  }
+
+  return {
+    enPoints: splitByArrow(enRaw),
+    knPoints: splitByArrow(knRaw)
+  };
+}
+
+function applyExplanationFormat(res) {
+  if (!res) return res;
+
+  var ep = res.explanationPoints;
+  if (ep && ep.englishPoints && ep.englishPoints.length > 0) {
+    // Best: use structured points from Claude
+    res.fullyRebuiltExplanation = buildExactExplanation(ep.englishPoints, ep.kannadaPoints);
+  } else if (res.fullyRebuiltExplanation && res.fullyRebuiltExplanation.trim()) {
+    // Fallback: parse the string Claude gave, extract points, rebuild with correct format
+    var parsed = parseExplanationToPoints(res.fullyRebuiltExplanation.trim());
+    if (parsed.enPoints.length > 0) {
+      res.fullyRebuiltExplanation = buildExactExplanation(parsed.enPoints, parsed.knPoints);
+    }
+  }
+  return res;
+}
+
+function fixExplanationString(exStr) {
+  // Fix any raw explanation string - parse and rebuild with exact format
+  if (!exStr || !exStr.trim()) return exStr;
+  var parsed = parseExplanationToPoints(exStr.trim());
+  if (parsed.enPoints.length > 0) {
+    return buildExactExplanation(parsed.enPoints, parsed.knPoints);
+  }
+  return exStr;
+}
+
+function buildFullCorrectedFile() {
+  return questions.map(function(q) {
+    var res = results[q.num];
+
+    // Q line
+    var block = 'Q' + q.num + '. ' + q.symbol + ' ' + q.qEn + ' / ' + q.qKn + '\n\n';
+
+    // Statements
+    if (q.statements && q.statements.length > 0) {
+      q.statements.forEach(function(s, idx) {
+        block += (idx+1) + '. ' + s.en + ' / ' + s.kn + '\n\n';
+      });
+    }
+
+    // Options with corrections applied
+    q.options.forEach(function(o) {
+      var optEn = o.en;
+      var optKn = o.kn;
+      if (res) {
+        var enCorrs = (res.englishSpelling && res.englishSpelling.corrections) || [];
+        var knCorrs = (res.kannadaTranslation && res.kannadaTranslation.corrections) || [];
+        enCorrs.forEach(function(cr) {
+          if (cr.original && cr.corrected && optEn.includes(cr.original))
+            optEn = optEn.split(cr.original).join(cr.corrected);
+        });
+        knCorrs.forEach(function(cr) {
+          if (cr.original && cr.corrected && optKn.includes(cr.original))
+            optKn = optKn.split(cr.original).join(cr.corrected);
+        });
+      }
+      block += '    ' + optEn + ' / ' + optKn + (o.correct ? ' \u2705' : '') + '\n\n';
+    });
+
+    // Ex: line — ALWAYS built by JS formatter, never from Claude raw text
+    var exLine = '';
+    if (res && res.explanationPoints &&
+        res.explanationPoints.englishPoints &&
+        res.explanationPoints.englishPoints.length > 0) {
+      // Use structured points => 100% correct format guaranteed
+      exLine = buildExactExplanation(
+        res.explanationPoints.englishPoints,
+        res.explanationPoints.kannadaPoints
+      );
+    } else if (res && res.fullyRebuiltExplanation && res.fullyRebuiltExplanation.trim()) {
+      // Parse and rebuild — never trust raw AI string format
+      exLine = fixExplanationString(res.fullyRebuiltExplanation.trim());
+    } else {
+      // No AI result yet - use original text
+      // Use original text but fix format
+      var origFull = (q.exEn || '') + ' | / ' + (q.exKn || '');
+      exLine = fixExplanationString(origFull);
+      if (!exLine || !exLine.startsWith('Ex:')) {
+        exLine = 'Ex: ' + FF_ARROW + ' ' + (q.exEn||'').replace(/^Ex:\s*/,'') + ' | /  ' + FF_ARROW + ' ' + (q.exKn||'') + ' |';
+      }
+    }
+    block += exLine;
+    return block.trim();
+  }).join('\n\n\n');
+}
+
+/* ══════ GOOGLE TRANSLATE CROSS-CHECK ══════ */
+async function backTranslateKannada(text, location, enText) {
+  try {
+    var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=kn&tl=en&dt=t&q=' + encodeURIComponent(text);
+    var res = await fetch(url);
+    var data = await res.json();
+    var translated = data[0].map(function(p){ return p[0]; }).join('');
+    return { location: location, kn: text, backTranslated: translated, en: enText };
+  } catch(e) {
+    return { location: location, kn: text, backTranslated: '(unavailable)', en: enText };
+  }
+}
+
+async function getBackTranslations(q) {
+  var tasks = [];
+  if (q.qKn) tasks.push(backTranslateKannada(q.qKn, 'question', q.qEn));
+  q.options.forEach(function(o,i){
+    if (o.kn) tasks.push(backTranslateKannada(o.kn, 'option '+(i+1), o.en));
+  });
+  if (q.exKn) tasks.push(backTranslateKannada(q.exKn.slice(0,250), 'explanation', q.exEn.slice(0,250)));
+  return Promise.all(tasks);
+}
+
+/* ══════ GEMINI GROUNDING VERIFICATION ══════ */
+function getGeminiKey() {
+  return (document.getElementById("gemini-api-key") || {}).value || "";
+}
+
+async function verifyWithGemini(q) {
+  var apiKey = getGeminiKey();
+  if (!apiKey || !apiKey.trim()) return null;
+
+  var prompt = "You are a GK quiz fact-checker. Use Google Search to verify:\n\n" +
+    "Question: " + q.qEn + "\n" +
+    "Options:\n" + q.options.map(function(o,i){ return (i+1)+". "+o.en+(o.correct?" [MARKED CORRECT]":""); }).join("\n") + "\n\n" +
+    "Task: Search and verify which option is factually correct. " +
+    "State: 1) Is the marked answer correct or wrong? 2) What is the correct answer with evidence? 3) Source URL.";
+
+  try {
+    var res = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + apiKey.trim(),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }]
+        })
+      }
+    );
+    var data = await res.json();
+    if (data.error) return { error: data.error.message };
+
+    // Extract text response
+    var parts = ((data.candidates||[])[0]||{}).content;
+    var text = parts && parts.parts ? parts.parts.map(function(p){ return p.text||""; }).join("") : "";
+
+    // Extract grounding sources
+    var sources = [];
+    var gm = ((data.candidates||[])[0]||{}).groundingMetadata;
+    if (gm && gm.groundingChunks) {
+      gm.groundingChunks.forEach(function(chunk){
+        if (chunk.web && chunk.web.uri) sources.push({ url: chunk.web.uri, title: chunk.web.title||chunk.web.uri });
+      });
+    }
+
+    // Simple verdict parse
+    var textLower = text.toLowerCase();
+    var verdict = "uncertain";
+    if (textLower.includes("marked answer is correct") || textLower.includes("is correct") || textLower.includes("correctly marked")) verdict = "correct";
+    else if (textLower.includes("marked answer is wrong") || textLower.includes("incorrect") || textLower.includes("is not correct")) verdict = "incorrect";
+
+    return { verdict: verdict, text: text, sources: sources };
+  } catch(e) {
+    return { error: String(e) };
+  }
+}
+
+/* ══════ API CALL WITH WEB SEARCH ══════ */
+
+// Calls Claude API supporting multi-turn tool_use for web search
+async function callClaudeWithSearch(messages) {
+  var TOOLS = [{ type: 'web_search_20250305', name: 'web_search' }];
+  var MAX_TURNS = 5; // allow up to 5 search rounds
+  var currentMessages = messages.slice();
+
+  for (var turn = 0; turn < MAX_TURNS; turn++) {
+    var res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 4000,
+        tools: TOOLS,
+        messages: currentMessages
+      })
+    });
+    var data = await res.json();
+
+    // Collect all text from this response
+    var textBlocks = (data.content || []).filter(function(b){ return b.type === 'text'; });
+    var toolUseBlocks = (data.content || []).filter(function(b){ return b.type === 'tool_use'; });
+
+    // If Claude is done (no more tool calls), return the full response
+    if (data.stop_reason !== 'tool_use' || toolUseBlocks.length === 0) {
+      return {
+        text: textBlocks.map(function(b){ return b.text; }).join(''),
+        searchesUsed: turn,
+        queries: []
+      };
+    }
+
+    // Claude wants to search — collect queries for display
+    var queries = toolUseBlocks.map(function(tb){ return tb.input && tb.input.query ? tb.input.query : ''; });
+
+    // Add Claude's response (with tool_use blocks) to message history
+    currentMessages.push({ role: 'assistant', content: data.content });
+
+    // Add tool_result for each tool_use block so Claude gets search results
+    var toolResults = toolUseBlocks.map(function(tb){
+      return {
+        type: 'tool_result',
+        tool_use_id: tb.id,
+        // Anthropic's web_search handles actual searching server-side
+        // We just need to return the tool_result structure
+        content: ''
+      };
+    });
+    currentMessages.push({ role: 'user', content: toolResults });
+  }
+
+  // Fallback: return whatever we have after max turns
+  var lastRes = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 4000,
+      messages: currentMessages
+    })
+  });
+  var lastData = await lastRes.json();
+  var txt = (lastData.content||[]).filter(function(b){return b.type==='text';}).map(function(b){return b.text;}).join('');
+  return { text: txt, searchesUsed: MAX_TURNS, queries: [] };
+}
+
+async function analyzeOne(q) {
+  busySet.add(q.num);
+  renderQuestion(q.num);
+  try {
+    // Step 1: Google Translate back-translation for Kannada cross-check
+    var backTranslations = await getBackTranslations(q);
+
+    // Step 2: Gemini + Google Search grounding (parallel with Claude)
+    var geminiPromise = verifyWithGemini(q);
+
+    // Step 3: Call Claude with Anthropic web search enabled
+    var result = await callClaudeWithSearch([
+      { role: 'user', content: buildPrompt(q, backTranslations) }
+    ]);
+
+    // Step 4: Parse JSON from Claude's response
+    var clean = result.text.replace(/```json|```/g, '').trim();
+    var parsed = JSON.parse(clean);
+
+    // Apply JS-controlled exact format builder
+    parsed = applyExplanationFormat(parsed);
+
+    // Step 5: Attach Anthropic web search meta
+    parsed._webSearchUsed = result.searchesUsed > 0;
+    parsed._searchCount = result.searchesUsed;
+
+    // Step 6: Attach Gemini grounding result
+    var geminiResult = await geminiPromise;
+    parsed._gemini = geminiResult;
+    results[q.num] = parsed;
+
+  } catch (err) {
+    results[q.num] = { error: String(err), overallStatus: 'issues_found' };
+  }
+  busySet.delete(q.num);
+  updateStats();
+  renderQuestion(q.num);
+  updateCopyAllBtn();
+}
+
+async function analyzeAll() {
+  if (bulkRunning) return;
+  bulkRunning = true;
+  document.getElementById('btn-analyze-all').disabled = true;
+  document.getElementById('btn-analyze-all').textContent = '⏳ Analyzing...';
+  document.getElementById('progress-wrap').style.display = 'block';
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    document.getElementById('progress-label').textContent = '\u23f3 ' + (i+1) + '/' + questions.length + ' \u2014 ' + q.qEn.slice(0, 40) + '\u2026';
+    document.getElementById('progress-bar').style.width = ((i+1)/questions.length*100) + '%';
+    await analyzeOne(q);
+  }
+  bulkRunning = false;
+  document.getElementById('btn-analyze-all').disabled = false;
+  document.getElementById('btn-analyze-all').textContent = '\uD83D\uDD0D Check & Correct All (' + questions.length + ')';
+  document.getElementById('progress-wrap').style.display = 'none';
+  updateRecheckBtn();
+}
+
+async function recheckIssues() {
+  const qs = questions.filter(q => results[q.num] && results[q.num].overallStatus === 'issues_found');
+  if (!qs.length || bulkRunning) return;
+  bulkRunning = true;
+  document.getElementById('btn-recheck').disabled = true;
+  document.getElementById('progress-wrap').style.display = 'block';
+  for (let i = 0; i < qs.length; i++) {
+    document.getElementById('progress-label').textContent = '\u23f3 ' + (i+1) + '/' + qs.length + ' \u2014 ' + qs[i].qEn.slice(0, 40) + '\u2026';
+    document.getElementById('progress-bar').style.width = ((i+1)/qs.length*100) + '%';
+    await analyzeOne(qs[i]);
+  }
+  bulkRunning = false;
+  document.getElementById('btn-recheck').disabled = false;
+  document.getElementById('progress-wrap').style.display = 'none';
+  updateRecheckBtn();
+}
+
+/* ══════ STATS ══════ */
+function updateStats() {
+  const done = Object.keys(results).length;
+  const pass = Object.values(results).filter(r => r.overallStatus === 'pass').length;
+  const issues = Object.values(results).filter(r => r.overallStatus === 'issues_found').length;
+  document.getElementById('s-done').textContent = done;
+  document.getElementById('s-pass').textContent = pass;
+  document.getElementById('s-issues').textContent = issues;
+  document.getElementById('s-total').textContent = questions.length;
+}
+
+function updateRecheckBtn() {
+  const issues = Object.values(results).filter(r => r.overallStatus === 'issues_found').length;
+  const btn = document.getElementById('btn-recheck');
+  btn.style.display = issues > 0 ? 'block' : 'none';
+  btn.textContent = '\uD83D\uDD04 Re-check (' + issues + ')';
+}
+
+function updateCopyAllBtn() {
+  const done = Object.keys(results).length;
+  const btn = document.getElementById('btn-copy-all');
+  if (done > 0) {
+    btn.style.display = 'flex';
+    if (!btn.classList.contains('copied')) {
+      document.getElementById('btn-copy-all-text').textContent = 'Copy All ' + questions.length + ' Questions (Corrected) \u2014 1 Click';
+    }
+  }
+}
+
+/* ══════ HELPERS ══════ */
+function badge(type) {
+  const map = {
+    pass: ['badge-pass', '\u2713 Pass'],
+    issues_found: ['badge-issues', '\u26a0 Issues'],
+    ok: ['badge-ok', '\u2713 OK'],
+    issues: ['badge-issues', '\u2717 Issues'],
+    correct: ['badge-correct', '\u2713 Correct'],
+    incorrect: ['badge-incorrect', '\u2717 Incorrect'],
+    uncertain: ['badge-uncertain', '? Uncertain'],
+    checking: ['badge-checking', '\u23f3 Checking\u2026'],
+  };
+  const [cls, label] = map[type] || map.uncertain;
+  return '<span class="badge ' + cls + '">' + label + '</span>';
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function copyBtnHtml(id, text) {
+  return '<button class="copy-btn" onclick="copyText(\'' + id + '\',this)">\uD83D\uDCCB Copy</button>';
+}
+
+/* Universal copy - works on file:// Android/iOS/Desktop */
+function universalCopy(text, onSuccess) {
+  // Method 1: Modern clipboard API (works on HTTPS)
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(onSuccess).catch(() => fallbackCopy(text, onSuccess));
+  } else {
+    fallbackCopy(text, onSuccess);
+  }
+}
+
+function fallbackCopy(text, onSuccess) {
+  // Method 2: textarea trick - works on file:// and all browsers
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:2em;height:2em;padding:0;border:none;outline:none;box-shadow:none;background:transparent;opacity:0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  // For mobile
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch(e) {}
+  document.body.removeChild(ta);
+  if (ok) { onSuccess(); }
+  else {
+    // Method 3: show a popup so user can manually copy
+    showCopyPopup(text);
+  }
+}
+
+function showCopyPopup(text) {
+  var overlay = document.getElementById('copy-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'copy-overlay';
+    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px';
+
+    var box = document.createElement('div');
+    box.style.cssText = 'background:#0d1628;border:1px solid #1e3a5f;border-radius:12px;padding:16px;width:100%;max-width:500px;max-height:70vh;display:flex;flex-direction:column';
+
+    var label = document.createElement('div');
+    label.style.cssText = 'color:#60a5fa;font-weight:700;margin-bottom:8px;font-size:13px';
+    label.textContent = 'Long-press text below and select All to copy:';
+
+    var ta = document.createElement('textarea');
+    ta.id = 'copy-popup-text';
+    ta.style.cssText = 'flex:1;min-height:200px;background:#080d1a;color:#93c5fd;border:1px solid #1e3a5f;border-radius:8px;padding:10px;font-family:monospace;font-size:11px;line-height:1.6;resize:none';
+    ta.readOnly = true;
+
+    var closeBtn = document.createElement('button');
+    closeBtn.style.cssText = 'margin-top:10px;background:#1d4ed8;color:#bfdbfe;border:none;padding:10px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer';
+    closeBtn.textContent = 'Close';
+    closeBtn.onclick = function() { overlay.style.display = 'none'; };
+
+    box.appendChild(label);
+    box.appendChild(ta);
+    box.appendChild(closeBtn);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+  }
+  document.getElementById('copy-popup-text').value = text;
+  overlay.style.display = 'flex';
+  setTimeout(function() {
+    var ta = document.getElementById('copy-popup-text');
+    ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+  }, 100);
+}
+
+function copyText(id, btn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  universalCopy(el.textContent || el.innerText, () => {
+    btn.textContent = '\u2713 Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '\uD83D\uDCCB Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function copyRaw(text, btn) {
+  var t = btn && btn.dataset && btn.dataset.t ? btn.dataset.t : text;
+  universalCopy(t, () => {
+    btn.textContent = '\u2713 Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '\uD83D\uDCCB Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+/* ══════ RENDER ══════ */
+function renderQuestion(num) {
+  const el = document.getElementById('qcard-' + num);
+  if (!el) return;
+  const q = questions.find(x => x.num === num);
+  if (!q) return;
+  el.outerHTML = buildQuestionHTML(q);
+}
+
+function buildQuestionHTML(q) {
+  const res = results[q.num];
+  const isBusy = busySet.has(q.num);
+  const isExp = expandedNum === q.num;
+  const statusBadge = isBusy ? badge('checking') : (res ? badge(res.overallStatus) : '');
+
+  let html = '<div class="q-card' + (isExp ? ' expanded' : '') + '" id="qcard-' + q.num + '">';
+
+  // Row
+  html += '<div class="q-row" onclick="toggleExpand(' + q.num + ')">';
+  html += '<span class="q-num">Q' + q.num + '</span>';
+  html += '<span class="q-title">' + esc(q.qEn) + '</span>';
+  html += '<div class="q-actions">';
+  html += statusBadge;
+  html += '<button class="btn-check" onclick="event.stopPropagation();singleCheck(' + q.num + ')" ' + (isBusy || bulkRunning ? 'disabled' : '') + '>' + (isBusy ? '\u23f3' : '\uD83D\uDD0D') + '</button>';
+  html += '<span class="chevron">' + (isExp ? '\u25b2' : '\u25bc') + '</span>';
+  html += '</div></div>';
+
+  if (isExp) {
+    html += '<div class="q-body open">';
+
+    // Question
+    html += '<div class="section"><div class="section-label">Question</div>';
+    html += '<div class="birow"><div class="en">\uD83C\uDDEC\uD83C\uDDE7 ' + esc(q.qEn) + '</div><div class="kn">\uD83C\uDDEE\uD83C\uDDF3 ' + esc(q.qKn) + '</div></div></div>';
+
+    // Statements
+    if (q.statements.length > 0) {
+      html += '<div class="section"><div class="section-label">Statements</div>';
+      q.statements.forEach((s, i) => {
+        html += '<div style="background:#0d1628;border-radius:6px;padding:8px 12px;margin-bottom:6px">';
+        html += '<div style="font-size:12px;color:#e2e8f0;line-height:1.4">' + (i+1) + '. ' + esc(s.en) + '</div>';
+        html += '<div style="font-size:12px;color:#64748b;margin-top:2px;line-height:1.4">' + esc(s.kn) + '</div>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    // Options
+    html += '<div class="section"><div class="section-label">Options</div>';
+    q.options.forEach((o, i) => {
+      const bg = o.correct ? '#051a0f' : '#0d1628';
+      const bd = o.correct ? '#14532d' : '#1e293b';
+      html += '<div class="opt-item" style="background:' + bg + ';border:1px solid ' + bd + '">';
+      html += '<span class="opt-num">' + (i+1) + '</span><div>';
+      html += '<div class="opt-en" style="color:' + (o.correct ? '#86efac' : '#e2e8f0') + '">' + esc(o.en) + '</div>';
+      html += '<div class="opt-kn" style="color:' + (o.correct ? '#4ade80' : '#64748b') + '">' + esc(o.kn) + (o.correct ? ' \u2705' : '') + '</div>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+
+    // Explanation
+    html += '<div class="section"><div class="section-label">Explanation</div>';
+    html += '<div class="birow"><div class="en">\uD83C\uDDEC\uD83C\uDDE7 ' + esc(q.exEn) + '</div><div class="kn">\uD83C\uDDEE\uD83C\uDDF3 ' + esc(q.exKn) + '</div></div></div>';
+
+    // Analysis
+    if (res && !res.error) {
+      html += '<div class="analysis-wrap">';
+      html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">';
+      html += '<div class="section-label">&#129302; Analysis & Corrections</div>';
+      if (res.detectedSubject) html += '<span style="background:#1e1a40;color:#a78bfa;border:1px solid #4c1d95;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600">&#128218; ' + esc(res.detectedSubject) + '</span>';
+      if (res._webSearchUsed) html += '<span style="background:#0c2010;color:#4ade80;border:1px solid #166534;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600">&#128269; Web Searched (' + (res._searchCount||1) + 'x)</span>';
+      else html += '<span style="background:#1a1000;color:#fbbf24;border:1px solid #92400e;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600">&#127988; Knowledge Only</span>';
+      html += '</div>';
+      html += '<div class="check-grid">';
+
+      // 1. English
+      html += buildCheckCard('🔤 English Spelling', res.englishSpelling);
+      // 2. Kannada
+      html += buildKannadaCard(res.kannadaTranslation);
+      // 3. Answer
+      html += buildAnswerCard(res.answerVerification);
+      // 4. Explanation content
+      html += buildExplanationCard(res.explanationVerification);
+
+      html += '</div>'; // close check-grid
+
+      // 5. Format (full width)
+      if (res.explanationFormat) html += buildFormatCard(res.explanationFormat);
+
+      // Master corrected explanation
+      if (res.fullyRebuiltExplanation && res.fullyRebuiltExplanation.trim()) {
+        const eid = 'rebuilt-' + q.num;
+        html += '<div class="rebuilt-wrap">';
+        html += '<div class="rebuilt-head">';
+        html += '<div><div class="rebuilt-title">\uD83D\uDEE0\uFE0F CORRECTED EXPLANATION</div><div class="rebuilt-sub">Ready to paste into your .txt file</div></div>';
+        html += '<button class="copy-btn" onclick="copyRaw(' + JSON.stringify(res.fullyRebuiltExplanation) + ',this)">\uD83D\uDCCB Copy</button>';
+        html += '</div>';
+        html += '<div class="rebuilt-text" id="' + eid + '">' + esc(res.fullyRebuiltExplanation) + '</div>';
+        html += '</div>';
+      }
+
+            // Gemini grounding result
+      if (res._gemini && !res._gemini.error) {
+        var gv = res._gemini.verdict;
+        var gBg = gv==='correct'?'#051a0f':gv==='incorrect'?'#1a0505':'#0a1020';
+        var gBd = gv==='correct'?'#14532d':gv==='incorrect'?'#7f1d1d':'#1e3a5f';
+        var gTx = gv==='correct'?'#4ade80':gv==='incorrect'?'#f87171':'#93c5fd';
+        html += '<div style="margin-top:8px;background:'+gBg+';border:1px solid '+gBd+';border-radius:8px;padding:12px 14px">';
+        html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">';
+        html += '<span style="font-size:11px;color:#94a3b8;font-weight:600">&#128269; Gemini + Google Search</span>';
+        var gLabel = gv==='correct'?'&#10003; Confirms Correct':gv==='incorrect'?'&#10007; Finds Incorrect':'? Uncertain';
+        html += '<span style="background:'+gBg+';color:'+gTx+';border:1px solid '+gBd+';padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700">'+gLabel+'</span>';
+        html += '</div>';
+        html += '<div class="gemini-result"><div class="gemini-verdict" style="color:'+gTx+'">' + esc(res._gemini.text) + '</div>';
+        if (res._gemini.sources && res._gemini.sources.length>0) {
+          html += '<div style="margin-top:8px;border-top:1px solid #1e3a5f;padding-top:6px">';
+          html += '<div style="font-size:9px;color:#475569;margin-bottom:4px">GOOGLE SOURCES:</div>';
+          res._gemini.sources.slice(0,3).forEach(function(s){
+            html += '<div class="gemini-src">&#128279; '+esc(s.title)+'</div>';
+          });
+          html += '</div>';
+        }
+        html += '</div></div>';
+      } else if (res._gemini && res._gemini.error) {
+        html += '<div style="margin-top:8px;background:#1a0505;border:1px solid #7f1d1d;border-radius:8px;padding:10px;font-size:11px;color:#f87171">&#128269; Gemini error: '+esc(res._gemini.error)+'</div>';
+      } else if (!getGeminiKey()) {
+        html += '<div style="margin-top:8px;background:#0a1020;border:1px solid #1e3a5f;border-radius:8px;padding:10px;font-size:11px;color:#475569">&#128269; Add Gemini API key to enable Google Search cross-verification</div>';
+      }
+      if (res.summary) {
+        html += '<div class="summary-box">&#128172; ' + esc(res.summary) + '</div>';
+      }
+      html += '</div>'; // close analysis-wrap
+    }
+
+    if (res && res.error) {
+      html += '<div class="error-box">\u26a0 Error: ' + esc(res.error) + '</div>';
+    }
+    if (isBusy) {
+      html += '<div class="loading-box">\u23f3 AI is analyzing and correcting this question\u2026</div>';
+    }
+
+    html += '</div>'; // close q-body
+  }
+
+  html += '</div>'; // close q-card
+  return html;
+}
+
+function buildCheckCard(title, data, note) {
+  if (!data) return '';
+  const bg = data.status === 'ok' ? '#051a0f' : data.status === 'issues' ? '#1a0505' : '#1a1000';
+  const bd = data.status === 'ok' ? '#14532d' : data.status === 'issues' ? '#7f1d1d' : '#92400e';
+  const tx = data.status === 'ok' ? '#4ade80' : data.status === 'issues' ? '#f87171' : '#fbbf24';
+  let html = '<div class="check-card" style="background:' + bg + ';border:1px solid ' + bd + '">';
+  html += '<div class="card-head"><span class="card-title">' + title + '</span>' + badge(data.status) + '</div>';
+  if (data.errors && data.errors.length > 0) {
+    html += '<ul class="errors-list" style="color:' + tx + '">';
+    data.errors.forEach(e => { html += '<li>' + esc(e) + '</li>'; });
+    html += '</ul>';
+  } else {
+    html += '<div class="no-issues">' + (data.status === 'ok' ? 'No issues found.' : '') + '</div>';
+  }
+  if (data.corrections && data.corrections.length > 0) {
+    html += '<div class="corrections-wrap"><div class="correction-label">Corrections:</div>';
+    data.corrections.forEach(c => {
+      html += '<div class="correction-item">';
+      if (c.location) html += '<div class="corr-loc">\uD83D\uDCCD ' + esc(c.location) + '</div>';
+      html += '<div class="corr-diff"><span class="old-text">' + esc(c.original) + '</span> <span style="color:#475569">\u2192</span> <span class="new-text">' + esc(c.corrected) + '</span></div>';
+      html += '<button class="copy-btn" onclick="copyRaw(' + JSON.stringify(c.corrected) + ',this)">\uD83D\uDCCB Copy</button>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+  if (note) html += '<div style="font-size:11px;color:#64748b;margin-top:6px;font-style:italic">' + esc(note) + '</div>';
+  html += '</div>';
+  return html;
+}
+
+function buildKannadaCard(data) {
+  if (!data) return '';
+  var bg = data.status==='ok'?'#051a0f':data.status==='issues'?'#1a0505':'#1a1000';
+  var bd = data.status==='ok'?'#14532d':data.status==='issues'?'#7f1d1d':'#92400e';
+  var tx = data.status==='ok'?'#4ade80':data.status==='issues'?'#f87171':'#fbbf24';
+  var html = '<div class="check-card" style="background:'+bg+';border:1px solid '+bd+'">';
+  html += '<div class="card-head"><span class="card-title">&#127760; Kannada Translation</span>'+badge(data.status)+'</div>';
+  if (data.googleTranslateFindings && data.googleTranslateFindings.trim() && data.googleTranslateFindings !== '(unavailable)') {
+    html += '<div style="background:#0a1020;border:1px solid #1e3a5f;border-radius:6px;padding:7px 10px;margin-bottom:8px">';
+    html += '<div style="font-size:9px;color:#60a5fa;font-weight:600;margin-bottom:3px">&#128269; GOOGLE TRANSLATE CROSS-CHECK</div>';
+    html += '<div style="font-size:11px;color:#93c5fd;line-height:1.5">'+esc(data.googleTranslateFindings)+'</div>';
+    html += '</div>';
+  }
+  if (data.errors && data.errors.length>0) {
+    html += '<ul class="errors-list" style="color:'+tx+'">';
+    data.errors.forEach(function(e){ html += '<li>'+esc(e)+'</li>'; });
+    html += '</ul>';
+  } else { html += '<div class="no-issues">'+(data.status==='ok'?'Translation is accurate.':'')+'</div>'; }
+  if (data.corrections && data.corrections.length>0) {
+    html += '<div class="corrections-wrap"><div class="correction-label">Corrections:</div>';
+    data.corrections.forEach(function(corr){
+      html += '<div class="correction-item">';
+      if (corr.location) html += '<div class="corr-loc">&#128205; '+esc(corr.location)+'</div>';
+      html += '<div class="corr-diff"><span class="old-text">'+esc(corr.original)+'</span> <span style="color:#475569">&rarr;</span> <span class="new-text">'+esc(corr.corrected)+'</span></div>';
+      var safeVal = corr.corrected.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      html += '<button class="copy-btn" data-t="'+safeVal+'" onclick="copyRaw(this.dataset.t,this)">&#128203; Copy</button>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+  if (data.notes) html += '<div style="font-size:11px;color:#64748b;margin-top:6px;font-style:italic">'+esc(data.notes)+'</div>';
+  html += '</div>';
+  return html;
+}
+
+function buildAnswerCard(av) {
+  if (!av) return '';
+  const s = av.status;
+  const bg = s === 'correct' ? '#051a0f' : s === 'incorrect' ? '#1a0505' : '#1a1000';
+  const bd = s === 'correct' ? '#14532d' : s === 'incorrect' ? '#7f1d1d' : '#92400e';
+  const tx = s === 'correct' ? '#4ade80' : s === 'incorrect' ? '#f87171' : '#fbbf24';
+  const bs = s === 'correct' ? 'ok' : s === 'incorrect' ? 'issues' : 'uncertain';
+  let html = '<div class="check-card" style="background:' + bg + ';border:1px solid ' + bd + '">';
+  html += '<div class="card-head"><span class="card-title">\u2705 Answer</span>' + badge(bs) + '</div>';
+  html += '<div style="font-size:11px;color:' + tx + ';line-height:1.5">' + esc(av.comment) + '</div>';
+  if (av.correctOptionShouldBe) {
+    html += '<div style="margin-top:8px;background:#0a1020;border-radius:6px;padding:6px 10px">';
+    html += '<div style="font-size:10px;color:#475569;margin-bottom:3px">Should be correct:</div>';
+    html += '<div style="font-size:11px;color:#fbbf24;line-height:1.4">' + esc(av.correctOptionShouldBe) + '</div>';
+    html += '</div>';
+  }
+  if (av.searchSource) {
+    html += '<div style="margin-top:6px;background:#0a1020;border-radius:6px;padding:5px 10px;display:flex;align-items:center;gap:6px">';
+    html += '<span style="font-size:9px;color:#60a5fa">&#128269; Source:</span>';
+    html += '<span style="font-size:10px;color:#64748b">' + esc(av.searchSource) + '</span>';
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function buildExplanationCard(ev) {
+  if (!ev) return '';
+  const bg = ev.status === 'ok' ? '#051a0f' : '#1a0505';
+  const bd = ev.status === 'ok' ? '#14532d' : '#7f1d1d';
+  let html = '<div class="check-card" style="background:' + bg + ';border:1px solid ' + bd + '">';
+  html += '<div class="card-head"><span class="card-title">\uD83D\uDCDD Explanation</span>' + badge(ev.status) + '</div>';
+  if (ev.issues && ev.issues.length > 0) {
+    html += '<ul class="errors-list" style="color:#f87171">';
+    ev.issues.forEach(i => { html += '<li>' + esc(i) + '</li>'; });
+    html += '</ul>';
+  } else {
+    html += '<div class="no-issues">Content is accurate.</div>';
+  }
+  if (ev.correctedContent) {
+    html += '<div style="margin-top:8px;background:#0a1020;border-radius:6px;padding:7px 10px">';
+    html += '<div style="font-size:10px;color:#475569;margin-bottom:4px">Corrected:</div>';
+    html += '<div style="font-size:11px;color:#86efac;line-height:1.5">' + esc(ev.correctedContent) + '</div>';
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function buildFormatCard(ef) {
+  const bg = ef.status === 'ok' ? '#051a0f' : '#1a0505';
+  const bd = ef.status === 'ok' ? '#14532d' : '#7f1d1d';
+  let html = '<div class="format-card" style="background:' + bg + ';border:1px solid ' + bd + '">';
+  html += '<div class="card-head"><span class="card-title">\uD83D\uDCD0 Format Check</span>' + badge(ef.status) + '</div>';
+  const pills = [
+    { l: 'Ex: \u279b', v: ef.startsWithExArrow ? '\u2713' : '\u2717', ok: ef.startsWithExArrow },
+    { l: '\u279b EN', v: ef.arrowCountEnglish != null ? ef.arrowCountEnglish : '?', ok: ef.arrowCountEnglish > 0 },
+    { l: '\u279b KN', v: ef.arrowCountKannada != null ? ef.arrowCountKannada : '?', ok: ef.arrowCountKannada > 0 },
+    { l: 'Match', v: ef.arrowCountMatch ? '\u2713' : '\u2717', ok: ef.arrowCountMatch },
+    { l: '| / |', v: ef.hasSeparator ? '\u2713' : '\u2717', ok: ef.hasSeparator },
+    { l: 'End |', v: ef.endsWithPipe ? '\u2713' : '\u2717', ok: ef.endsWithPipe },
+  ];
+  html += '<div class="stat-pills">';
+  pills.forEach(p => {
+    html += '<div class="stat-pill"><div class="pill-l">' + p.l + '</div><div class="pill-v" style="color:' + (p.ok ? '#4ade80' : '#f87171') + '">' + p.v + '</div></div>';
+  });
+  html += '</div>';
+  if (ef.violations && ef.violations.length > 0) {
+    html += '<ul class="errors-list" style="color:#f87171;margin-bottom:8px">';
+    ef.violations.forEach(v => { html += '<li>' + esc(v) + '</li>'; });
+    html += '</ul>';
+  } else {
+    html += '<div class="no-issues" style="margin-bottom:8px">' + (ef.status === 'ok' ? 'All format rules satisfied \u2713' : '') + '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderAll() {
+  const list = document.getElementById('question-list');
+  const visible = questions.filter(q => {
+    if (currentFilter === 'pass') return results[q.num] && results[q.num].overallStatus === 'pass';
+    if (currentFilter === 'issues') return results[q.num] && results[q.num].overallStatus === 'issues_found';
+    if (currentFilter === 'todo') return !results[q.num];
+    return true;
+  });
+  if (visible.length === 0) {
+    list.innerHTML = '<div class="no-match">No questions match this filter.</div>';
+    return;
+  }
+  list.innerHTML = visible.map(q => buildQuestionHTML(q)).join('');
+}
+
+function toggleExpand(num) {
+  expandedNum = expandedNum === num ? null : num;
+  renderAll();
+}
+
+function singleCheck(num) {
+  const q = questions.find(x => x.num === num);
+  if (q) analyzeOne(q);
+}
+
+/* ══════ LOAD FILE ══════ */
+function loadFile(file) {
+  const r = new FileReader();
+  r.onload = e => {
+    questions = parseQuiz(e.target.result);
+    results = {};
+    busySet = new Set();
+    expandedNum = null;
+    currentFilter = 'all';
+    document.getElementById('upload-zone').style.display = 'none';
+    document.getElementById('controls').style.display = 'flex';
+    document.getElementById('stats').style.display = 'flex';
+    document.getElementById('footer').style.display = 'block';
+    document.getElementById('footer').textContent = 'Quiz Checker \u00b7 ' + questions.length + ' questions loaded';
+    document.getElementById('btn-analyze-all').textContent = '\uD83D\uDD0D Check & Correct All (' + questions.length + ')';
+    document.getElementById('s-total').textContent = questions.length;
+    document.getElementById('btn-copy-all').style.display = 'none';
+    updateStats();
+    updateRecheckBtn();
+    renderAll();
+    // Filter buttons
+    document.querySelectorAll('.filter-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.filter === 'all');
+    });
+  };
+  r.readAsText(file, 'utf-8');
+}
+
+/* ══════ EVENTS ══════ */
+// Gemini key status badge
+var geminiInput = document.getElementById('gemini-api-key');
+if (geminiInput) {
+  geminiInput.addEventListener('input', function() {
+    var badge = document.getElementById('gemini-status-badge');
+    if (this.value.trim()) {
+      badge.textContent = '✓ Set';
+      badge.className = 'api-status status-set';
+    } else {
+      badge.textContent = '⚠ Not set';
+      badge.className = 'api-status status-unset';
+    }
+  });
+}
+
+document.getElementById('upload-zone').addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('file-input').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+document.getElementById('btn-change').addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('btn-analyze-all').addEventListener('click', analyzeAll);
+document.getElementById('btn-recheck').addEventListener('click', recheckIssues);
+
+document.getElementById('btn-copy-all').addEventListener('click', function() {
+  const text = buildFullCorrectedFile();
+  const self = this;
+  universalCopy(text, () => {
+    self.classList.add('copied');
+    document.getElementById('btn-copy-all-text').textContent = '\u2705 Copied! All ' + questions.length + ' questions in clipboard';
+    setTimeout(() => {
+      self.classList.remove('copied');
+      document.getElementById('btn-copy-all-text').textContent = 'Copy All ' + questions.length + ' Questions (Corrected) \u2014 1 Click';
+    }, 3000);
+  });
+});
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    currentFilter = this.dataset.filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    renderAll();
+  });
+});
+
+// Drag & drop on upload zone
+const uz = document.getElementById('upload-zone');
+uz.addEventListener('dragover', e => { e.preventDefault(); uz.style.borderColor = '#3b82f6'; uz.style.background = '#0c1e3d'; });
+uz.addEventListener('dragleave', () => { uz.style.borderColor = '#1e3a5f'; uz.style.background = '#0a1225'; });
+uz.addEventListener('drop', e => {
+  e.preventDefault(); uz.style.borderColor = '#1e3a5f'; uz.style.background = '#0a1225';
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+</script>
+</body>
+</html>
